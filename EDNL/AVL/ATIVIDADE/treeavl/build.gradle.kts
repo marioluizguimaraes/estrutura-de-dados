@@ -18,3 +18,9 @@ dependencies {
 tasks.test {
     useJUnitPlatform()
 }
+// código-fonte direto em src/ (sem src/main/java/org/example)
+sourceSets {
+    main {
+        java.setSrcDirs(listOf("src"))
+    }
+}
