@@ -1,6 +1,5 @@
 public class ArvoreAVL extends ArvoreBinariaPesquisa {
 
-    // insere o nó com essa chave e rebalanceia a árvore (se já existir, atualiza o valor)
     @Override
     public void insert(int chave, Object valor) {
         if (raiz == null) {
@@ -15,7 +14,6 @@ public class ArvoreAVL extends ArvoreBinariaPesquisa {
         }
         qtd++;
 
-        // sobe até a raiz atualizando o FB: +1 se veio da esquerda, -1 se veio da direita
         No node = novo;
         while (node.getPai() != null) {
             NoAVL pai = (NoAVL) node.getPai();
@@ -25,11 +23,9 @@ public class ArvoreAVL extends ArvoreBinariaPesquisa {
                 pai.setFb(pai.getFb() - 1);
             }
 
-            // FB == 0: a altura da subárvore não mudou, os de cima não mudam
             if (pai.getFb() == 0) {
                 break;
             }
-            // FB == 2 ou -2: rotaciona; a subárvore volta à altura de antes, então para
             if (pai.getFb() == 2 || pai.getFb() == -2) {
                 balancear(pai);
                 break;
@@ -38,8 +34,6 @@ public class ArvoreAVL extends ArvoreBinariaPesquisa {
         }
     }
 
-    // desce recursivamente até achar a posição vazia e pendura o novo nó ali
-    // retorna o nó criado (null se a chave já existia e só o valor foi atualizado)
     private NoAVL insert(No atual, int chave, Object valor) {
         if (chave == atual.getChave()) {
             atual.setValor(valor);
@@ -63,7 +57,6 @@ public class ArvoreAVL extends ArvoreBinariaPesquisa {
         return insert(atual.getFilhoDireito(), chave, valor);
     }
 
-    // remove o nó com essa chave e rebalanceia a árvore (false se não existir)
     @Override
     public boolean remove(int chave) {
         No alvo = buscar(chave);
@@ -87,7 +80,6 @@ public class ArvoreAVL extends ArvoreBinariaPesquisa {
         ligarAoPai(alvo, filho);
         qtd--;
 
-        // sobe até a raiz atualizando o FB: -1 se veio da esquerda, +1 se veio da direita
         NoAVL node = pai;
         while (node != null) {
             if (veioDaEsquerda) {
@@ -96,16 +88,13 @@ public class ArvoreAVL extends ArvoreBinariaPesquisa {
                 node.setFb(node.getFb() + 1);
             }
 
-            // FB == 2 ou -2: rotaciona e continua a partir do nó que ficou no lugar
             if (node.getFb() == 2 || node.getFb() == -2) {
                 node = balancear(node);
             }
-            // FB != 0: a altura da subárvore não mudou, os de cima não mudam
             if (node.getFb() != 0) {
                 break;
             }
 
-            // FB == 0: a subárvore ficou mais baixa, continua subindo
             NoAVL acima = (NoAVL) node.getPai();
             if (acima != null) {
                 veioDaEsquerda = node == acima.getFilhoEsquerdo();
@@ -115,8 +104,6 @@ public class ArvoreAVL extends ArvoreBinariaPesquisa {
         return true;
     }
 
-    // gira o nó para a esquerda: o filho direito sobe e ocupa o lugar dele
-    // retorna o nó que ficou no lugar (nova raiz da subárvore)
     protected NoAVL rotacaoEsquerdaSimples(NoAVL desbalanceado) {
         NoAVL filho = (NoAVL) desbalanceado.getFilhoDireito();
 
@@ -133,8 +120,6 @@ public class ArvoreAVL extends ArvoreBinariaPesquisa {
         return filho;
     }
 
-    // gira o nó para a direita: o filho esquerdo sobe e ocupa o lugar dele
-    // retorna o nó que ficou no lugar (nova raiz da subárvore)
     protected NoAVL rotacaoDireitaSimples(NoAVL desbalanceado) {
         NoAVL filho = (NoAVL) desbalanceado.getFilhoEsquerdo();
 
@@ -151,20 +136,16 @@ public class ArvoreAVL extends ArvoreBinariaPesquisa {
         return filho;
     }
 
-    // rotação direita simples no filho direito, depois rotação esquerda simples no nó
     protected NoAVL rotacaoEsquerdaDupla(NoAVL desbalanceado) {
         rotacaoDireitaSimples((NoAVL) desbalanceado.getFilhoDireito());
         return rotacaoEsquerdaSimples(desbalanceado);
     }
 
-    // rotação esquerda simples no filho esquerdo, depois rotação direita simples no nó
     protected NoAVL rotacaoDireitaDupla(NoAVL desbalanceado) {
         rotacaoEsquerdaSimples((NoAVL) desbalanceado.getFilhoEsquerdo());
         return rotacaoDireitaSimples(desbalanceado);
     }
 
-    // escolhe e aplica a rotação certa para o nó com FB = 2 ou -2
-    // retorna o nó que ficou no lugar (nova raiz da subárvore)
     protected NoAVL balancear(NoAVL desbalanceado) {
         if (desbalanceado.getFb() == 2) {
             NoAVL filhoEsquerdo = (NoAVL) desbalanceado.getFilhoEsquerdo();

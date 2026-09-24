@@ -6,7 +6,6 @@ public class No {
     protected No filhoEsquerdo;
     protected No filhoDireito;
 
-    // Usado apenas pelas subclasses (NoAVL), que inicializam os campos com this.
     protected No() {
     }
 

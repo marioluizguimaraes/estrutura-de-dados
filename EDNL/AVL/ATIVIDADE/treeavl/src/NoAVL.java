@@ -1,6 +1,5 @@
 public class NoAVL extends No {
 
-    // Fator de balanceamento: FB(v) = he(v) - hd(v)
     protected int fb;
 
     public NoAVL(int chave) {
