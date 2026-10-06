@@ -1,0 +1,93 @@
+ public void atualizarFB(Node no){ //no é nó que eu acabei de inserir 
+        int incremento = 1; 
+
+        if (no.pai.filhoDireita != null){ 
+            if (no.pai.filhoDireita == no){ //Se ele foi inserido na direita o incremento fica negativo
+                incremento = -1;
+            }
+        }
+        no = no.pai;
+        while (no.pai != null){ //Vou pegando o pai e atualizando seu FB
+            no.fb += incremento;
+            if (no.fb == 2 || no.fb == -2) break;
+            if (no.pai != null) no = no.pai;
+        }
+        System.out.println(no.valor + " " + no.fb);
+        if (no == theRoot()) no.fb += incremento; //Se for o root já o laço não roda e nó não atualiza 
+        if (no.fb == -2){ //Chama rotações aqui esquerdas aqui
+            if (no.filhoEsquerda != null){
+                if (no.filhoEsquerda.fb == -1) rotacaoDuplaEsquerda(no);
+                else rotacaoEsquerda(no); //Sinais não opostos é simples 
+            }
+            else rotacaoEsquerda(no); //Quando ele não tem filho para conferir sinal é simples
+
+            //Atualizar com formula após rotações no vai começar a ser o antigoRoot que é B e o pai dele o A 
+            no.fb = no.fb + 1 - Math.min(no.pai.fb, 0);
+            no.pai.fb = no.pai.fb + 1 + Math.max(no.fb, 0);
+        }
+        else if (no.fb == 2){ //Rotações direitas vão ser chamadas aqui
+            if (no.filhoDireita != null){
+                if (no.filhoDireita.fb == 1) rotacaoDuplaDireita(no);
+                else rotacaoDireita(no); 
+            }
+            else rotacaoDireita(no);
+
+            //Atualizar com formula após rotações no vai começar a ser o antigoRoot que é B e o pai dele o A 
+            no.fb = no.fb - 1 - Math.max(no.pai.fb, 0);
+            no.pai.fb = no.pai.fb - 1 + Math.min(no.fb, 0);
+        }
+    }
+
+
+
+System.out.println(no.valor + " " + no.fb + " " + incremento);
+
+
+if (no.pai != null){ //Esse caso foi criado para quando quero remover um nó que tem dois filhos, não é o root e seu filho a direita não tem filhos a esquerda
+                    System.out.println("po");
+                    if (no.fb - incremento == 0 && incremento == 1 && no.filhoDireita == null && no.filhoEsquerda != null) break; // Se antes o fb do nó era 0 se eu tirar 1 nó não vai influenciar no pai pois dele pois o outro lado ainda vai estar do mesmo tamanho 
+                }
+
+   System.out.println("v: " + no.valor + " " + no.fb);
+        System.out.println(theRoot().valor + " " + theRoot().fb);
+
+
+
+
+
+
+
+
+
+
+
+else{
+                    if (no.pai != null){ //Mudar o valor do incremento dependendo se for filho direito ou esquerdo 
+                        boolean change = false;
+                        if (no.pai.filhoEsquerda != null){
+                            if (no.pai.filhoEsquerda == no && incremento == -1) {
+                                incremento = 1;
+                                if (no.pai.pai == null){
+                                    no.pai.fb += incremento;
+                                    break; //Pois já mudei o valor do root não preciso rodar o laço outra vez 
+                                }
+                                no = no.pai;
+                                change= true;
+                            }
+                        }
+                        if (no.pai.filhoDireita != null){
+                            if (no.pai.filhoDireita == no && incremento == 1){
+                                incremento = -1; 
+                                if (no.pai.pai == null){
+                                    no.pai.fb += incremento;
+                                    break; //Pois já mudei o valor do root não preciso rodar o laço outra vez 
+                                } 
+                                no = no.pai;
+                                change= true;
+                                System.out.println("Direita:" + no.valor + " " + no.fb + " " + incremento);
+                                System.out.println("root:" + theRoot().valor + " " + theRoot().fb);
+                            }
+                        }
+                        if (!change) no = no.pai;
+                    }
+                }
