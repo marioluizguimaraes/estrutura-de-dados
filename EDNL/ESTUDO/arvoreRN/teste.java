@@ -1,15 +1,15 @@
 public class teste {
     public static void main(String [] args){
         ArvoreRN lista = new ArvoreRN();
-        lista.insert(1);
-        lista.insert(2);
-        lista.insert(3);
-        lista.insert(4);
-        lista.insert(5);
-        lista.insert(6);
-        lista.insert(7);
-        lista.insert(8);
+        lista.inserir(1);
+        lista.inserir(2);
+        lista.inserir(3);
+        lista.inserir(4);
+        lista.inserir(5);
+        lista.inserir(6);
+        lista.inserir(7);
+        lista.inserir(8);
         lista.exibir();
-        System.out.println(lista.eRubro(lista.root, lista.qNegros()));
+        System.out.println(lista.eRubro(lista.raiz, lista.qNegros()));
     }
 }

@@ -5,47 +5,40 @@ public class ArvoreRN {
     public static String negro = "negro";
     //Cores 
 
-    public class Node{
-        Node pai, filhoDireita, filhoEsquerda;
-        int valor, tamanho;
-        String cor;
-        //Atributos
-    }
-    //The Node
-    public Node root;
-    //Root
-    Node nulo;
+    public RNnode raiz;
+    //Raiz
+    RNnode nulo;
     //Nó nulo
-    ArrayList<ArrayList<Node>> arvore; 
+    ArrayList<ArrayList<RNnode>> arvore; 
     
     public ArvoreRN(){
-        this.nulo = new Node();
+        this.nulo = new RNnode();
         this.nulo.cor = negro;
-        this.root = nulo;
+        this.raiz = nulo;
         this.arvore = new ArrayList<>();
     }
     //Construtor
 
-    public boolean isExternal(Node no){
+    public boolean eExterno(RNnode no){
         return (no.filhoDireita == nulo && no.filhoEsquerda == nulo);
     }
 
-    public Node theRoot(){
-        return this.root;
+    public RNnode aRaiz(){
+        return this.raiz;
     }
 
     //Métodos gerais 
 
-    // public void rebalancear(Node no, String tipo){ //Função que verifica se inserir ou removi
-    //     if (tipo == "insert") tratarInsert(no);
-    //     else tratarRemove(no);
+    // public void rebalancear(RNnode no, String tipo){ //Função que verifica se inserir ou removi
+    //     if (tipo == "inserir") tratarInsercao(no);
+    //     else tratarRemocao(no);
     // }
 
-    public void tratarInsert(Node noInserido){ //Onde vou verificar casos de inserção 
+    public void tratarInsercao(RNnode noInserido){ //Onde vou verificar casos de inserção 
         //Definindo os parente 
-        Node pai =  noInserido.pai;//Como essa verificação eu só faço quando não é nulo não preciso verificar s eo pai é nulo
-        Node vozinho = pai.pai;
-        Node tio = nulo;
+        RNnode pai =  noInserido.pai;//Como essa verificação eu só faço quando não é nulo não preciso verificar s eo pai é nulo
+        RNnode vozinho = pai.pai;
+        RNnode tio = nulo;
         if (vozinho.filhoEsquerda != nulo){
             if (vozinho.filhoEsquerda == pai){
                 if (vozinho.filhoDireita != nulo) tio = vozinho.filhoDireita;
@@ -65,107 +58,130 @@ public class ArvoreRN {
         }
         
         else if (vozinho.cor == negro && tio.cor == rubro && pai.cor == rubro){ //Caso 02
-            if (vozinho != root && vozinho != nulo) vozinho.cor = rubro;
+            if (vozinho != raiz && vozinho != nulo) vozinho.cor = rubro;
             tio.cor = negro; //Tio não pode ser nulo se não ele é considerado negro o que não entra no caso 
             pai.cor = negro;
-            if (vozinho != theRoot()) tratarInsert(vozinho);
+            if (vozinho != aRaiz()) tratarInsercao(vozinho);
             System.out.println("Caso 02 inserção");
         }
 
         else if (vozinho.cor == negro && tio.cor == negro && pai.cor == rubro){
+            RNnode novaRaiz; //Nó que sobe para o lugar do avô
             if (vozinho.filhoEsquerda == pai){
-                    if (pai.filhoEsquerda == noInserido) rotacaoDireita(vozinho); //Verificar se é o 3A
-                    if (pai.filhoDireita == noInserido) rotacaoDuplaDireita(vozinho); //Verifica se é 3C
+                if (pai.filhoEsquerda == noInserido){ //3A
+                    rotacaoDireita(vozinho);
+                    novaRaiz = pai;
+                }
+                else { //3D
+                    rotacaoDuplaDireita(vozinho);
+                    novaRaiz = noInserido;
+                }
             }
-            else if (vozinho.filhoDireita == pai){ 
-                if (pai.filhoDireita == noInserido) rotacaoEsquerda(vozinho); //Verifica se é 3B
-                if (pai.filhoEsquerda == noInserido) rotacaoDuplaEsquerda(vozinho); //Verifica  se é 3D        
+            else {
+                if (pai.filhoDireita == noInserido){ //3B
+                    rotacaoEsquerda(vozinho);
+                    novaRaiz = pai;
+                }
+                else { //3C
+                    rotacaoDuplaEsquerda(vozinho);
+                    novaRaiz = noInserido;
+                }
             }
+            novaRaiz.cor = negro;
+            vozinho.cor = rubro;
             System.out.println("Caso 03 inserção");
         }
     }
 
-    public void tratarRemove(Node noRemovido, Node sucessor){
-        Node pai =  sucessor.pai;//Como essa verificação eu só faço quando não é nulo não preciso verificar s eo pai é nulo
-        Node vozinho = pai.pai;
-        Node irmao = pai.filhoEsquerda; 
-        if (pai.filhoEsquerda == sucessor) irmao = pai.filhoDireita;
-        Node sobrinhoDireito = irmao.filhoDireita;
-        Node sobrinhoEsquerdo = irmao.filhoEsquerda;
-        boolean direito = false;
-        Node p = sucessor;
-        while (p != theRoot()){
-            if (p.pai == theRoot()) break;
-            else p =p.pai;
-        } 
-        if (theRoot().filhoDireita == p) direito = true; // Para sabe se é ou não caso invertido
-        if (direito){ //Caso invertido 
-            sobrinhoDireito = irmao.filhoEsquerda;
-            sobrinhoEsquerdo = irmao.filhoDireita;
+    public void tratarRemocao(RNnode x, RNnode pai){ //x é quem carrega o duplo negro (pode ser o nulo, por isso recebo o pai)
+        while (x != aRaiz() && x.cor == negro){
+            if (x == pai.filhoEsquerda){
+                RNnode w = pai.filhoDireita; //Irmão de x
+                if (w.cor == rubro){ //Caso 1
+                    rotacaoEsquerda(pai);
+                    w.cor = negro;
+                    pai.cor = rubro;
+                    w = pai.filhoDireita; //Reavalia com o novo irmão
+                }
+                if (w.filhoEsquerda.cor == negro && w.filhoDireita.cor == negro){
+                    w.cor = rubro;
+                    if (pai.cor == rubro){ //Caso 2B: duplo negro absorvido
+                        pai.cor = negro;
+                        return;
+                    }
+                    x = pai; //Caso 2A: duplo negro passa para o pai e reavalia a partir dele
+                    pai = x.pai;
+                }
+                else {
+                    if (w.filhoDireita.cor == negro){ //Caso 3
+                        rotacaoDireita(w);
+                        w.cor = rubro; //Troca as cores de w com seu filho esquerdo (que agora é pai de w)
+                        w.pai.cor = negro;
+                        w = pai.filhoDireita; //Reavalia caso 4
+                    }
+                    //Caso 4
+                    rotacaoEsquerda(pai);
+                    w.cor = pai.cor; //Cor anterior do pai de x
+                    pai.cor = negro;
+                    w.filhoDireita.cor = negro;
+                    return; //Duplo negro absorvido
+                }
+            }
+            else { //Caso invertido: x é filho direito
+                RNnode w = pai.filhoEsquerda;
+                if (w.cor == rubro){ //Caso 1
+                    rotacaoDireita(pai);
+                    w.cor = negro;
+                    pai.cor = rubro;
+                    w = pai.filhoEsquerda;
+                }
+                if (w.filhoEsquerda.cor == negro && w.filhoDireita.cor == negro){
+                    w.cor = rubro;
+                    if (pai.cor == rubro){ //Caso 2B
+                        pai.cor = negro;
+                        return;
+                    }
+                    x = pai; //Caso 2A
+                    pai = x.pai;
+                }
+                else {
+                    if (w.filhoEsquerda.cor == negro){ //Caso 3
+                        rotacaoEsquerda(w);
+                        w.cor = rubro;
+                        w.pai.cor = negro;
+                        w = pai.filhoEsquerda;
+                    }
+                    //Caso 4
+                    rotacaoDireita(pai);
+                    w.cor = pai.cor;
+                    pai.cor = negro;
+                    w.filhoEsquerda.cor = negro;
+                    return;
+                }
+            }
         }
-
-        //Vamos tratar os casos agora 
-        if (noRemovido.cor == rubro && sucessor.cor == negro){ //Situação 01
-            System.out.println("Tá tranqilo, esse é o caso 1 da remoção");
-        }
-        else if (noRemovido.cor == negro && sucessor.cor == rubro){ //Situação 2
-            sucessor.cor = negro;
-        }
-        else if (noRemovido.cor == negro && sucessor.cor == negro){ //Situação 03
-            situacao03(noRemovido, sucessor, irmao, pai, sobrinhoDireito, sobrinhoEsquerdo, vozinho);
-        }
-        else if (noRemovido.cor == rubro && sucessor.cor == negro){ //Situação 04
-            sucessor.cor = rubro;
-            //Chamar caso 03
-            situacao03(noRemovido, sucessor, irmao, pai, sobrinhoDireito, sobrinhoEsquerdo, vozinho);
-        }
-        
+        x.cor = negro; //Duplo negro em nó rubro ou na raiz é absorvido pintando de negro
     }
 
-    public void situacao03(Node noRemovido, Node sucessor, Node irmao, Node pai, Node sobrinhoDireito, Node sobrinhoEsquerdo, Node vozinho){
-
-        if (irmao.cor == rubro && pai.cor == negro){ //Caso 01
-            rotacaoEsquerda(vozinho);
-            irmao.cor = negro;
-            pai.cor = rubro;
-            tratarRemove(noRemovido, sucessor);
-            //Não terminal chamar recursivamente envio os mesmo nós? 
-        }
-        else if (irmao.cor == negro && sobrinhoDireito.cor == negro && sobrinhoEsquerdo.cor == negro && pai.cor == negro){ //Caso 02A
-            irmao.cor = rubro; 
-            if (pai != theRoot()) tratarRemove(noRemovido, sucessor); //São os mesmo nós 
-            //Se pai for raíz não é recursivo
-        }
-        else if (irmao.cor == negro && sobrinhoDireito.cor == negro && sobrinhoEsquerdo.cor == negro && pai.cor == rubro){ //Caso 02B
-            irmao.cor = rubro;
-            pai.cor = negro;
-        }
-        else if (irmao.cor == negro && sobrinhoEsquerdo.cor == rubro && sobrinhoDireito.cor == negro){ //Caso 03
-            rotacaoDireita(irmao);
-            String col = irmao.cor;
-            irmao.cor = sobrinhoEsquerdo.cor;
-            sobrinhoEsquerdo.cor = col;
-        }
-        else if (irmao.cor == negro && sobrinhoDireito.cor == rubro){
-            rotacaoEsquerda(vozinho);
-            irmao.cor = pai.cor;
-            pai.cor = negro;
-            sobrinhoDireito.cor = negro;
-        }
+    public void substituir(RNnode antigo, RNnode novo){ //Coloca novo no lugar de antigo em relação ao pai de antigo
+        if (antigo.pai == nulo) raiz = novo;
+        else if (antigo.pai.filhoEsquerda == antigo) antigo.pai.filhoEsquerda = novo;
+        else antigo.pai.filhoDireita = novo;
+        if (novo != nulo) novo.pai = antigo.pai;
     }
 
-    public void insert(int v){
-        Node novo = new Node();
+    public void inserir(int v){
+        RNnode novo = new RNnode();
         novo.valor = v;
-        if (theRoot() == nulo){
+        if (aRaiz() == nulo){
             novo.filhoDireita = nulo;
             novo.filhoEsquerda = nulo;
-            this.root = novo;
+            this.raiz = novo;
             novo.pai = nulo;
             novo.cor = negro; //Todo nó novo é 
         }
         else{
-            Node p = this.root;
+            RNnode p = this.raiz;
             while(p != nulo){
                 if (p.valor < v){
                     if (p.filhoDireita == nulo) break;
@@ -185,125 +201,96 @@ public class ArvoreRN {
             
             //Agora vamos verificar os casos 
             System.out.println("inserido: " + novo.valor + " Pai: " + novo.pai.valor);
-            tratarInsert(novo);
+            tratarInsercao(novo);
             System.out.println("inserido: " + novo.valor + " " + novo.cor + " Pai: " + novo.pai.valor + " " + novo.pai.cor);
         } 
     }
 
-    //Os nos que as rotações recebem inicialmente é o "root"
-    public void rotacaoEsquerda(Node no){ //No sempre vai ter filho direito se não não tem FB desbalanceado
-        Node novoRoot = no.filhoDireita;//5
-        Node antigoEsquerdo = no.filhoDireita.filhoEsquerda;//nulo
-        Node antigoPaiRoot = no.pai;//6
-        String antigaCorRoot = no.cor;
-        novoRoot.filhoEsquerda = no;
-        no.pai = novoRoot;
-        novoRoot.pai = antigoPaiRoot; //O pai do antigo root vai ser pai do root atual
-        if (antigoPaiRoot != nulo){ //Se ele não era o root ele tinha um pai
-            if (antigoPaiRoot.filhoEsquerda != nulo){
-                if (antigoPaiRoot.filhoEsquerda == no) antigoPaiRoot.filhoEsquerda = novoRoot;
-                else antigoPaiRoot.filhoDireita = novoRoot;
-            }
-            else{
-                if (antigoPaiRoot.filhoDireita == no) antigoPaiRoot.filhoDireita = novoRoot;
-            }
-        }
+    //Os nos que as rotações recebem inicialmente é o "raiz"
+    //As rotações só mexem na estrutura, as cores são tratadas em cada caso
+    public void rotacaoEsquerda(RNnode no){
+        RNnode novaRaiz = no.filhoDireita;
+        RNnode antigoEsquerdo = novaRaiz.filhoEsquerda;
+        substituir(no, novaRaiz); //O pai do antigo raiz vai ser pai do raiz atual (ou novaRaiz vira o raiz)
+        novaRaiz.filhoEsquerda = no;
+        no.pai = novaRaiz;
         no.filhoDireita = antigoEsquerdo;
         if (antigoEsquerdo != nulo) antigoEsquerdo.pai = no;
-        no.cor = novoRoot.cor;
-        novoRoot.cor = antigaCorRoot;
-        if (no == theRoot()) root = novoRoot; //Se o nó era o root eu tenho que definir e não uma subarvore eu tenho que definir o novo root
     }
 
-    public void rotacaoDireita(Node no){
-        Node novoRoot = no.filhoEsquerda; //4
-        Node antigoDireito = no.filhoEsquerda.filhoDireita; //5
-        Node antigoPaiRoot = no.pai; //3
-        String antigaCorRoot = no.cor; 
-        novoRoot.filhoDireita = no;
-        no.pai = novoRoot;
-        novoRoot.pai = antigoPaiRoot;
-        if (antigoPaiRoot != nulo){ //Se ele não era o root ele tinha um pai
-            if (antigoPaiRoot.filhoEsquerda != nulo){
-                if (antigoPaiRoot.filhoEsquerda == no) antigoPaiRoot.filhoEsquerda = novoRoot;
-                else antigoPaiRoot.filhoDireita = novoRoot;
-            }
-            else{
-                if (antigoPaiRoot.filhoDireita == no) antigoPaiRoot.filhoDireita = novoRoot;
-            }
-        }
+    public void rotacaoDireita(RNnode no){
+        RNnode novaRaiz = no.filhoEsquerda;
+        RNnode antigoDireito = novaRaiz.filhoDireita;
+        substituir(no, novaRaiz);
+        novaRaiz.filhoDireita = no;
+        no.pai = novaRaiz;
         no.filhoEsquerda = antigoDireito;
         if (antigoDireito != nulo) antigoDireito.pai = no;
-        no.cor = novoRoot.cor;
-        novoRoot.cor = antigaCorRoot;
-        if (no == theRoot()) root = novoRoot; //Se o nó era o root eu tenho que definir e não uma subarvore eu tenho que definir o novo root
     }
 
-    public void rotacaoDuplaEsquerda(Node no){
+    public void rotacaoDuplaEsquerda(RNnode no){
         rotacaoDireita(no.filhoDireita);
         //Filho direita do nó é A e o filho da direita do filho da direita é o B
         rotacaoEsquerda(no);
     }
 
-    public void rotacaoDuplaDireita(Node no){
+    public void rotacaoDuplaDireita(RNnode no){
         rotacaoEsquerda(no.filhoEsquerda);
         //Filho esquerda do nó é A e o filho da esquerda do filho da esquerda é o B
         rotacaoDireita(no);
     }
 
-    public void remove(int v) throws EArvoreRN{
-        Node no = buscar(v);
+    public void remover(int v) throws EArvoreRN{
+        RNnode no = buscar(v);
         if (no == nulo){
             throw new EArvoreRN("Não existe esse elemento");
         }
         else{
-            Node sucessor;
-            if (isExternal(no)){ //Quando ele é um nó folha 
-                sucessor = no;
-                if (no.pai.filhoDireita == no) no.pai.filhoDireita = nulo;
-                else no.pai.filhoEsquerda = nulo;
+            RNnode sucessor; //x: nó que ocupa o lugar de v (pode ser o nulo)
+            RNnode duploNegro; //Posição que perde um negro se a situação for 3 ou 4
+            RNnode paiDuploNegro;
+            if (no.filhoEsquerda == nulo || no.filhoDireita == nulo){ //Folha ou só um filho
+                if (no.filhoEsquerda != nulo) sucessor = no.filhoEsquerda;
+                else sucessor = no.filhoDireita;
+                substituir(no, sucessor);
+                duploNegro = sucessor;
+                paiDuploNegro = no.pai;
             }
-            else if ((no.filhoDireita == nulo && no.filhoEsquerda != nulo) || (no.filhoDireita != nulo && no.filhoEsquerda == nulo)){ //Só tem um filho
-                Node mudar;
-                if (no.filhoEsquerda != nulo) mudar = no.filhoEsquerda;
-                else mudar = no.filhoDireita;
-                sucessor =mudar;
-                if (no.pai != nulo){
-                    if (no.pai.filhoDireita != nulo){
-                        if (no.pai.filhoDireita == no){
-                            no.pai.filhoDireita = mudar;
-                        }
-                    }
-                    if (no.pai.filhoDireita == nulo) no.pai.filhoEsquerda = mudar;
+            else{ //Dois filhos: o sucessor é o menor da subárvore direita e vai para o lugar de v
+                sucessor = no.filhoDireita;
+                while (sucessor.filhoEsquerda != nulo) sucessor = sucessor.filhoEsquerda;
+                duploNegro = sucessor.filhoDireita; //Quem fica no lugar antigo do sucessor
+                if (sucessor.pai == no) paiDuploNegro = sucessor;
+                else{
+                    paiDuploNegro = sucessor.pai;
+                    substituir(sucessor, sucessor.filhoDireita);
+                    sucessor.filhoDireita = no.filhoDireita;
+                    sucessor.filhoDireita.pai = sucessor;
                 }
-                
-                mudar.pai = no.pai;
-                if (mudar.pai == nulo) root = mudar; //Se ele não tem pai é root isso se dá quando o que eu removo é root
+                substituir(no, sucessor);
+                sucessor.filhoEsquerda = no.filhoEsquerda;
+                sucessor.filhoEsquerda.pai = sucessor;
             }
-            else{ //Se ele tiver dois filhos 
-                Node p = no.filhoDireita;
-                Node antigo = no;
-                while (p.filhoEsquerda != nulo){
-                    p = p.filhoEsquerda;
-                }
-                if (no.filhoDireita.filhoEsquerda == nulo){ 
-                    no.filhoDireita = nulo;
-                } 
-                else {
-                    p.pai.filhoEsquerda = nulo;
-                }
-                sucessor = p;
-                no.valor = p.valor; 
-                if (no.pai == nulo) root = no; 
-                no = antigo;
+
+            if (no.cor == rubro && sucessor.cor == rubro){ //Situação 1: nada a fazer
+                System.out.println("Situação 1 da remoção");
             }
-            tratarRemove(no, sucessor);
-            System.out.println("removido: " + no.valor + " " + no.cor + " Sucessor: " + sucessor.valor + " " + sucessor.cor);
+            else if (no.cor == negro && sucessor.cor == rubro){ //Situação 2: pinte x de negro e pare
+                sucessor.cor = negro;
+            }
+            else if (no.cor == negro && sucessor.cor == negro){ //Situação 3: duplo negro
+                tratarRemocao(duploNegro, paiDuploNegro);
+            }
+            else if (sucessor != nulo){ //Situação 4: pinte x de rubro e proceda como na situação 3
+                sucessor.cor = rubro; //(se x é o nulo, v era uma folha rubra e nada muda)
+                tratarRemocao(duploNegro, paiDuploNegro);
+            }
+            System.out.println("removido: " + v + " " + no.cor);
         }
     }
     
-    public Node buscar(int no){
-        Node p = this.root;
+    public RNnode buscar(int no){
+        RNnode p = this.raiz;
         while (p != nulo){
             if (p.valor == no) break;
             else{
@@ -314,40 +301,42 @@ public class ArvoreRN {
         return p;
     }
 
-    public int depth(Node no){
-        if (no == theRoot()) return 0;
-        else return 1 + depth(no.pai);
+    public int profundidade(RNnode no){
+        if (no == aRaiz()) return 0;
+        else return 1 + profundidade(no.pai);
     }
 
-    public int height(Node no){
-        if (isExternal(no)) return 0;
+    public int altura(RNnode no){
+        if (eExterno(no)) return 0;
         else{
             int cont = 0;
-            if (no.filhoDireita == nulo) cont += Math.max(cont, height(no.filhoEsquerda));
-            else if (no.filhoEsquerda == nulo) cont += Math.max(cont, height(no.filhoDireita));
-            else cont += Math.max(cont, (Math.max(height(no.filhoDireita), height(no.filhoEsquerda))));
+            if (no.filhoDireita == nulo) cont += Math.max(cont, altura(no.filhoEsquerda));
+            else if (no.filhoEsquerda == nulo) cont += Math.max(cont, altura(no.filhoDireita));
+            else cont += Math.max(cont, (Math.max(altura(no.filhoDireita), altura(no.filhoEsquerda))));
             return 1 + cont;
         }
     }
 
-    public void salvar(Node no){
+    public void salvar(RNnode no){
         if (no != nulo){
             salvar(no.filhoEsquerda);
             salvar(no.filhoDireita);
-            int profundidade = depth(no); 
+            int profundidade = profundidade(no); 
             this.arvore.get(profundidade).add(no); 
         } 
     }
 
     public void exibir(){
-        int altura = height(theRoot());
+        if (aRaiz() == nulo) return;
+        this.arvore.clear(); //Para não acumular as exibições anteriores
+        int altura = altura(aRaiz());
         //Preenche array e chama posteriomente função para salavar elementos na posiçõ correta 
         for (int i = 0; i < altura + 1; i++){
-            this.arvore.add(new ArrayList<Node>(altura + 1));
+            this.arvore.add(new ArrayList<RNnode>(altura + 1));
         }
-        salvar(theRoot());
+        salvar(aRaiz());
         for (int i = 0; i < altura + 1; i++){
-            for (Node no : arvore.get(i)) { 
+            for (RNnode no : arvore.get(i)) { 
                System.out.print("  " + no.valor + "  " + no.cor + "  ");
             }
             System.out.println("  "); 
@@ -355,7 +344,8 @@ public class ArvoreRN {
     }
 
     public int qNegros(){
-        Node p = theRoot().filhoEsquerda;
+        if (aRaiz() == nulo) return 0;
+        RNnode p = aRaiz().filhoEsquerda;
         int cont = 0;
         while (p != nulo){
             if (p.cor == negro) cont++;
@@ -364,31 +354,18 @@ public class ArvoreRN {
         return cont;
     }
 
-    public boolean eRubro(Node no, int cont){
-        if (no != nulo){
-            boolean valido01 = eRubro(no.filhoEsquerda, cont);
-            boolean valido02 = eRubro(no.filhoDireita, cont);
-            if (valido01 && valido02){ //Caso eu retorne false alguma vez ele sempre retorna false
-                if (isExternal(no) && no != nulo){
-                    Node p = no;
-                    int cont2 = 0;
-                    while (p != theRoot()){
-                        if (p.cor == negro) cont2++;
-                        p = p.pai;
-                    }
-                    if (cont2 != cont) return false;
-                    else return true;
-                }
-                if (no.cor == rubro){
-                    if (no.filhoDireita.cor == negro && no.filhoEsquerda.cor == negro) return true;
-                    else return false;
-                }
-                if (no == theRoot() && no.cor == negro) return true;
+    public boolean eRubro(RNnode no, int cont){
+        if (no == nulo) return true;
+        if (no == aRaiz() && no.cor != negro) return false; //Critério ii
+        if (no.cor == rubro && (no.filhoEsquerda.cor == rubro || no.filhoDireita.cor == rubro)) return false; //Critério iii
+        if (no.filhoEsquerda == nulo || no.filhoDireita == nulo){ //Tem nó externo como filho: critério iv
+            int cont2 = 0;
+            for (RNnode p = no; p != aRaiz(); p = p.pai){
+                if (p.cor == negro) cont2++;
             }
-            else return false;
+            if (cont2 != cont) return false;
         }
-        return true;
-    
+        return eRubro(no.filhoEsquerda, cont) && eRubro(no.filhoDireita, cont);
     }
 }
 

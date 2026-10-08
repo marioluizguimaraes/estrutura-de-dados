@@ -2,6 +2,7 @@ public class ArvoreAVL extends ArvoreBinariaPesquisa {
 
     @Override
     public void insert(int chave, Object valor) {
+        
         if (raiz == null) {
             raiz = new NoAVL(chave, valor);
             qtd++;
@@ -17,6 +18,7 @@ public class ArvoreAVL extends ArvoreBinariaPesquisa {
         No node = novo;
         while (node.getPai() != null) {
             NoAVL pai = (NoAVL) node.getPai();
+            
             if (node == pai.getFilhoEsquerdo()) {
                 pai.setFb(pai.getFb() + 1);
             } else {
@@ -147,18 +149,23 @@ public class ArvoreAVL extends ArvoreBinariaPesquisa {
     }
 
     protected NoAVL balancear(NoAVL desbalanceado) {
+        
         if (desbalanceado.getFb() == 2) {
             NoAVL filhoEsquerdo = (NoAVL) desbalanceado.getFilhoEsquerdo();
+            
             if (filhoEsquerdo.getFb() >= 0) {
                 return rotacaoDireitaSimples(desbalanceado);
             }
+
             return rotacaoDireitaDupla(desbalanceado);
         }
 
         NoAVL filhoDireito = (NoAVL) desbalanceado.getFilhoDireito();
+        
         if (filhoDireito.getFb() <= 0) {
             return rotacaoEsquerdaSimples(desbalanceado);
         }
+        
         return rotacaoEsquerdaDupla(desbalanceado);
     }
 }
