@@ -1,16 +1,12 @@
-import java.util.ArrayList;
-
 public class ArvoreRN {
 
     protected RNnode raiz;
     protected RNnode nulo;
-    protected ArrayList<ArrayList<RNnode>> arvore;
 
     public ArvoreRN() {
         this.nulo = new RNnode();
         this.nulo.setCor("negro");
         this.raiz = nulo;
-        this.arvore = new ArrayList<>();
     }
 
     public RNnode aRaiz() {
@@ -322,32 +318,74 @@ public class ArvoreRN {
         return 1 + Math.max(altura(no.getFilhoEsquerda()), altura(no.getFilhoDireita()));
     }
 
-    public void salvar(RNnode no) {
-        if (no != nulo) {
-            salvar(no.getFilhoEsquerda());
-            salvar(no.getFilhoDireita());
-            arvore.get(profundidade(no)).add(no);
+    public void exibir() {
+        if (raiz == nulo) {
+            System.out.println("Árvore vazia");
+            return;
+        }
+        //Cada nível ocupa duas linhas: uma com os nós e outra com os galhos até os filhos
+        StringBuilder[] linhas = new StringBuilder[2 * altura(raiz) + 1];
+        for (int i = 0; i < linhas.length; i++) {
+            linhas[i] = new StringBuilder();
+        }
+        desenhar(raiz, 0, linhas, new int[] {0});
+        for (StringBuilder linha : linhas) {
+            System.out.println(linha);
         }
     }
 
-    public void exibir() {
-        if (raiz == nulo) {
-            return;
-        }
-        arvore.clear();
-        int altura = altura(raiz);
-
-        for (int i = 0; i <= altura; i++) {
-            arvore.add(new ArrayList<RNnode>());
+    public int desenhar(RNnode no, int nivel, StringBuilder[] linhas, int[] proximaColuna) {
+        int esquerda = -1;
+        int direita = -1;
+        if (no.getFilhoEsquerda() != nulo) {
+            esquerda = desenhar(no.getFilhoEsquerda(), nivel + 1, linhas, proximaColuna);
         }
 
-        salvar(raiz);
-        for (int i = 0; i <= altura; i++) {
-            for (RNnode no : arvore.get(i)) {
-                System.out.print("  " + no + "  ");
+        String rotulo = no.getValor() + (no.isRubro() ? "(R)" : "(N)");
+        int inicio = proximaColuna[0];
+        int meio = inicio + (rotulo.length() - 1) / 2;
+        StringBuilder linhaNo = linhas[2 * nivel];
+        while (linhaNo.length() < inicio) {
+            linhaNo.append(' ');
+        }
+        linhaNo.append(rotulo);
+        proximaColuna[0] = inicio + rotulo.length() + 1;
+
+        if (no.getFilhoDireita() != nulo) {
+            direita = desenhar(no.getFilhoDireita(), nivel + 1, linhas, proximaColuna);
+        }
+
+        if (esquerda != -1 || direita != -1) {
+            StringBuilder galho = linhas[2 * nivel + 1];
+            int de = (esquerda != -1) ? esquerda : meio;
+            int ate = (direita != -1) ? direita : meio;
+            while (galho.length() < de) {
+                galho.append(' ');
             }
-            System.out.println();
+            for (int c = de; c <= ate; c++) {
+                if (c == esquerda) {
+                    galho.append('┌');
+                }
+                else if (c == direita) {
+                    galho.append('┐');
+                }
+                else if (c == meio) {
+                    if (esquerda != -1 && direita != -1) {
+                        galho.append('┴');
+                    }
+                    else if (esquerda != -1) {
+                        galho.append('┘');
+                    }
+                    else {
+                        galho.append('└');
+                    }
+                }
+                else {
+                    galho.append('─');
+                }
+            }
         }
+        return meio;
     }
 
     public int alturaNegra(RNnode no, long min, long max) {
