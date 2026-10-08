@@ -10,6 +10,9 @@ public class ArvoreRN {
     }
 
     public RNnode aRaiz() {
+        if (raiz == nulo) {
+            return null;
+        }
         return raiz;
     }
 
@@ -113,7 +116,7 @@ public class ArvoreRN {
 
     public void remover(int v) throws EArvoreRN {
         RNnode no = buscar(v);
-        if (no == nulo) {
+        if (no == null) {
             throw new EArvoreRN("Não existe esse elemento");
         }
 
@@ -286,7 +289,7 @@ public class ArvoreRN {
         RNnode p = raiz;
         while (p != nulo) {
             if (p.getValor() == v) {
-                break;
+                return p;
             }
             if (p.getValor() > v) {
                 p = p.getFilhoEsquerda();
@@ -295,7 +298,7 @@ public class ArvoreRN {
                 p = p.getFilhoDireita();
             }
         }
-        return p;
+        return null;
     }
 
     public int profundidade(RNnode no) {
@@ -389,6 +392,9 @@ public class ArvoreRN {
     }
 
     public int alturaNegra(RNnode no, long min, long max) {
+        if (no == null) {
+            return 0;
+        }
         if (no == nulo) { //Critério I
             return no.isNegro() ? 0 : -1;
         }
