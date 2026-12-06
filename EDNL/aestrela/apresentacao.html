@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Super Labirinto: Dijkstra × A*</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --sky:#6b8cff; --sky-deep:#3f5fd6;
+  --brick:#c84c0c; --brick-line:#3a1300; --brick-hi:#f8a070;
+  --gold:#fbd000; --gold-dark:#b07800; --gold-hi:#fff3a0;
+  --used:#8a4a1c;
+  --pipe:#2fb52f; --pipe-dark:#0b6b0b; --pipe-hi:#9cf59c;
+  --red:#e52521; --green:#43b047;
+  --ink:#1a1a1a; --panel:#ffffff; --panel-2:#fff4cc; --muted:#555;
+  --dij:#ff7a1a; --ast:#1fa8f0;
+  --pixel:"Press Start 2P", monospace;
+  --body:"Nunito", "Segoe UI", system-ui, sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#000;color:var(--ink);font-family:var(--body)}
+button,select,input{font-family:inherit}
+
+/* ---------- palco 16:9 ---------- */
+#stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;background:var(--sky);overflow:hidden}
+.cloud{position:absolute;width:110px;height:34px;background:#fff;border-radius:20px;opacity:.85;animation:drift linear infinite}
+.cloud::before,.cloud::after{content:"";position:absolute;background:#fff;border-radius:50%}
+.cloud::before{width:46px;height:46px;left:16px;top:-24px}
+.cloud::after{width:38px;height:38px;left:52px;top:-16px}
+@keyframes drift{to{transform:translateX(-1600px)}}
+.hill{position:absolute;bottom:56px;background:var(--green);border:4px solid #0b4d10;border-bottom:none;border-radius:50% 50% 0 0}
+#ground{position:absolute;left:0;right:0;bottom:0;height:56px;background:var(--brick);border-top:3px solid var(--brick-line)}
+#ground::before{content:"";position:absolute;left:0;right:0;top:0;height:26px;border-bottom:3px solid var(--brick-line);
+  background:repeating-linear-gradient(90deg,transparent 0 25px,var(--brick-line) 25px 28px)}
+#ground::after{content:"";position:absolute;left:14px;right:0;top:29px;bottom:0;
+  background:repeating-linear-gradient(90deg,transparent 0 25px,var(--brick-line) 25px 28px)}
+#runner{position:absolute;bottom:56px;width:30px;height:40px;left:40px;transition:left .7s steps(10);z-index:3;background-size:100% 100%;image-rendering:pixelated}
+#runner.flip{transform:scaleX(-1)}
+#flag{position:absolute;right:30px;bottom:56px;width:6px;height:140px;background:#7ed957;border:2px solid #0b4d10;z-index:2}
+#flag::after{content:"";position:absolute;top:10px;right:6px;border-right:34px solid #fff;border-top:16px solid transparent;border-bottom:16px solid transparent}
+
+/* ---------- HUD ---------- */
+#hud{position:absolute;top:12px;left:40px;right:40px;display:flex;justify-content:space-between;font-family:var(--pixel);font-size:13px;color:#fff;text-shadow:2px 2px 0 #000;line-height:1.6;z-index:6}
+#hud div{text-align:center}#hud b{display:block;font-weight:400}
+#hudTime.low{color:#ff5a4f;animation:blink 1s steps(2) infinite}
+
+/* ---------- slides ---------- */
+#viewport{position:absolute;left:0;right:0;top:62px;bottom:62px;z-index:4}
+.slide{position:absolute;inset:0;padding:4px 48px 0;display:none;flex-direction:column;gap:14px}
+.slide.active{display:flex;animation:inR .4s ease-out}
+.slide.active.back{animation:inL .4s ease-out}
+@keyframes inR{from{transform:translateX(60px);opacity:0}to{transform:none;opacity:1}}
+@keyframes inL{from{transform:translateX(-60px);opacity:0}to{transform:none;opacity:1}}
+.notes{display:none}
+
+.kicker{font-family:var(--pixel);font-size:12px;color:var(--gold);text-shadow:2px 2px 0 #000;letter-spacing:1px}
+h2.title{font-size:40px;font-weight:900;color:#fff;line-height:1.1;
+  text-shadow:3px 0 0 #000,-3px 0 0 #000,0 3px 0 #000,0 -3px 0 #000,3px 3px 0 #000,-3px -3px 0 #000,3px -3px 0 #000,-3px 3px 0 #000,5px 6px 0 #000}
+.head{display:flex;flex-direction:column;gap:8px}
+
+.box{background:var(--panel);border:4px solid #000;border-radius:6px;box-shadow:6px 6px 0 rgba(0,0,0,.8);padding:18px 22px;font-size:24px;line-height:1.35;font-weight:700}
+.box.gold{background:var(--panel-2)}
+.box p+p{margin-top:10px}
+.box ul{list-style:none}
+.box li{position:relative;padding-left:32px;margin:9px 0}
+.box li::before{content:"";position:absolute;left:2px;top:.3em;width:14px;height:18px;background:var(--gold);border:3px solid var(--gold-dark);border-radius:50%}
+.box ol{list-style:none;counter-reset:n}
+.box ol li{counter-increment:n;padding-left:44px}
+.box ol li::before{content:counter(n);width:30px;height:30px;top:.05em;border-radius:4px;border:3px solid #000;background:var(--gold);font-family:var(--pixel);font-size:12px;display:grid;place-items:center;color:#000}
+.row{display:flex;gap:24px;min-height:0;flex:1}
+.col{flex:1;min-width:0;display:flex;flex-direction:column;gap:16px}
+.tag{display:inline-block;font-family:var(--pixel);font-size:12px;padding:6px 8px;border:3px solid #000;border-radius:4px;vertical-align:middle;color:#000}
+.tag.dij{background:var(--dij)}.tag.ast{background:var(--ast)}
+.hl{background:var(--gold);padding:0 6px;border-radius:4px}
+.muted{color:var(--muted);font-weight:600}
+.formula{font-family:var(--pixel);font-size:28px;text-align:center;padding:8px 0 14px;line-height:1.5}
+.formula .g{color:#c7380a}.formula .h{color:#0a78c2}.formula .f{color:#178a1f}
+
+/* tabelas */
+table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:23px;background:var(--panel);border:4px solid #000;border-radius:6px;overflow:hidden;box-shadow:6px 6px 0 rgba(0,0,0,.8)}
+table.t th,table.t td{border-bottom:2px solid #000;padding:11px 16px;text-align:left;vertical-align:middle;font-weight:700}
+table.t tr:last-child td{border-bottom:none}
+table.t th{font-family:var(--pixel);font-size:13px;background:#000;color:#fff;font-weight:400}
+table.t td:first-child{background:var(--panel-2);font-weight:800;width:25%}
+table.t td+td{border-left:2px solid #000}
+
+/* capa */
+.cover{align-items:center;justify-content:center;text-align:center;gap:22px}
+.logo{background:var(--brick);border:5px solid #000;box-shadow:inset 0 0 0 4px var(--brick-hi),8px 8px 0 #000;padding:28px 44px 24px}
+.logo h1{font-family:var(--pixel);font-weight:400;font-size:48px;color:var(--gold);text-shadow:4px 4px 0 #000;line-height:1.25}
+.logo h1 span{color:#fff}
+.logo .sub{font-family:var(--pixel);font-size:18px;color:#fff;text-shadow:2px 2px 0 #000;margin-top:16px}
+.cover-meta{font-size:24px;font-weight:800;color:#fff;text-shadow:2px 2px 0 #000;line-height:1.5}
+.press{font-family:var(--pixel);font-size:14px;color:#fff;text-shadow:2px 2px 0 #000;animation:blink 1.2s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+.qrow{display:flex;gap:6px;justify-content:center}
+.qblock{width:52px;height:52px;background:var(--gold);border:3px solid #000;box-shadow:inset 3px 3px 0 var(--gold-hi),inset -3px -3px 0 var(--gold-dark);display:grid;place-items:center;font-family:var(--pixel);font-size:22px;color:#7a3c00}
+
+/* ---------- tabuleiro ---------- */
+.board{position:relative;display:grid;background:var(--sky-deep);border:4px solid #000;box-shadow:6px 6px 0 rgba(0,0,0,.8);margin:0 auto;flex:none}
+.cell{position:relative;display:grid;place-items:center;font-family:var(--body);font-weight:900;color:#3a1c00}
+.cell.wall{background-color:var(--brick);
+  background-image:linear-gradient(var(--brick-line) 0 0),linear-gradient(var(--brick-line) 0 0),linear-gradient(var(--brick-line) 0 0),linear-gradient(var(--brick-line) 0 0);
+  background-size:100% 2px,100% 2px,2px 50%,2px 50%;background-position:0 0,0 50%,50% 0,15% 100%;background-repeat:no-repeat;box-shadow:inset 1px 1px 0 var(--brick-hi)}
+.cell.open{background:var(--gold);box-shadow:inset 2px 2px 0 var(--gold-hi),inset -2px -2px 0 var(--gold-dark),inset 0 0 0 1px #000}
+.cell.closed{background:var(--used);color:#fff;box-shadow:inset 0 0 0 1px #000,inset 2px 2px 0 #b9733d}
+.cell.cur{outline:3px solid #fff;outline-offset:-3px;z-index:1}
+.cell.exit{background:#ffd6ec var(--princess) center 80%/70% 92% no-repeat;image-rendering:pixelated;box-shadow:inset 0 0 0 2px #000,inset 0 0 0 4px #ff79bd}
+.cell.start{background:rgba(255,255,255,.3)}
+.cell .v{position:relative;z-index:1;line-height:1}
+.cell.path::after{content:"";position:absolute;width:40%;height:62%;border-radius:50%;background:var(--gold);border:2px solid var(--gold-dark);box-shadow:inset 3px 0 0 var(--gold-hi);animation:spin 1s steps(4) infinite;z-index:2}
+.cell.path .v{visibility:hidden}
+@keyframes spin{0%,100%{transform:scaleX(1)}50%{transform:scaleX(.3)}}
+.pop{position:absolute;z-index:6;font-family:var(--pixel);font-size:11px;color:#fff;text-shadow:2px 2px 0 #000;pointer-events:none;animation:pop .6s ease-out forwards}
+@keyframes pop{to{transform:translateY(-26px);opacity:0}}
+.hero{position:absolute;z-index:5;pointer-events:none;transition-property:left,top,opacity,transform;transition-timing-function:linear}
+.hero .spr{width:100%;height:100%;background-size:100% 100%;image-rendering:pixelated}
+.hero.left .spr{transform:scaleX(-1)}
+.hero.warp{opacity:0;transition-duration:.25s!important}
+.heart{position:absolute;z-index:6;color:#ff2d6f;text-shadow:2px 2px 0 #000;pointer-events:none;line-height:1;font-family:var(--body);font-weight:900;animation:heart 1s ease-in-out infinite}
+@keyframes heart{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-6px) scale(1.25)}}
+.duo{display:flex;gap:20px;align-items:flex-end;justify-content:center}
+.duo .spr-hero,.duo .spr-princess{width:48px;height:64px;background-size:100% 100%;image-rendering:pixelated}
+.duo span{font-size:38px;color:#ff2d6f;text-shadow:2px 2px 0 #000;animation:heart 1s ease-in-out infinite;margin-bottom:14px}
+#groundPrincess{position:absolute;right:62px;bottom:56px;width:30px;height:40px;background-size:100% 100%;image-rendering:pixelated;z-index:3}
+.banner{position:absolute;left:50%;top:-22px;transform:translateX(-50%);z-index:7;font-family:var(--pixel);font-size:14px;background:var(--gold);color:#000;border:4px solid #000;padding:12px 14px;box-shadow:4px 4px 0 #000;white-space:nowrap;display:none}
+.banner.show{display:block;animation:bump .4s}
+.banner.bad{background:var(--red);color:#fff}
+@keyframes bump{40%{transform:translate(-50%,-10px)}}
+
+/* controles */
+.ctrl{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.btn{font-family:var(--pixel);font-size:12px;padding:10px 13px;background:var(--gold);border:3px solid #000;border-radius:4px;box-shadow:3px 3px 0 #000;cursor:pointer;color:#3a1c00}
+.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #000}
+.btn.green{background:var(--green);color:#fff}.btn.red{background:var(--red);color:#fff}
+select.sel{font-family:var(--body);font-weight:800;font-size:18px;padding:7px 10px;border:3px solid #000;border-radius:4px;background:#fff;box-shadow:3px 3px 0 #000}
+.speed{display:flex;align-items:center;gap:8px;font-family:var(--pixel);font-size:10px;color:#fff;text-shadow:2px 2px 0 #000}
+.legend{display:flex;gap:18px;font-size:19px;font-weight:800;align-items:center;flex-wrap:wrap}
+.legend i{display:inline-block;width:22px;height:22px;vertical-align:-4px;margin-right:6px;border:2px solid #000;border-radius:3px}
+.live{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.stat{background:#fff;border:3px solid #000;border-radius:5px;padding:6px 6px;text-align:center}
+.stat span{display:block;font-size:15px;font-weight:800;color:var(--muted);line-height:1.2}
+.stat b{font-family:var(--pixel);font-size:17px;display:block;margin-top:6px;font-weight:400}
+.now{font-size:21px;font-weight:800;background:#101828;color:#fff;border:3px solid #000;border-radius:5px;padding:10px 14px;min-height:50px}
+.now em{font-style:normal;color:var(--gold)}
+
+/* batalha */
+.lane{flex:1;display:flex;flex-direction:column;gap:8px;min-width:0}
+.lane-head{display:flex;justify-content:space-between;align-items:center;min-height:34px}
+.board-holder{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.winner{font-family:var(--pixel);font-size:11px;background:var(--gold);border:3px solid #000;padding:6px 8px;visibility:hidden}
+.winner.show{visibility:visible}
+#battle .live .stat b{font-size:15px;margin-top:4px}
+#battle .live .stat{padding:4px}
+
+/* grafo */
+.gsvg text{font-family:var(--body);font-weight:900}
+
+/* notas */
+#notesPanel{position:absolute;z-index:20;left:40px;right:40px;bottom:62px;background:rgba(16,24,40,.96);color:#fff;border:4px solid #000;border-radius:6px;padding:14px 18px;line-height:1.45;display:none;font-size:20px;font-weight:700}
+#notesPanel h4{font-family:var(--pixel);font-size:10px;color:var(--gold);margin-bottom:8px;font-weight:400}
+#notesPanel.show{display:block}
+#help{position:absolute;right:40px;bottom:12px;font-family:var(--pixel);font-size:8px;color:#fff;text-shadow:1px 1px 0 #000;z-index:7}
+.navbtn{position:absolute;bottom:11px;z-index:7;width:34px;height:34px;padding:0;font-size:11px}
+#prevBtn{left:12px}#nextBtn{left:54px}
+
+/* castelo */
+.castle{position:relative;width:260px;height:200px;margin:0 auto}
+.castle .body,.castle .top{position:absolute;background-color:var(--brick);border:4px solid #000;
+  background-image:repeating-linear-gradient(90deg,transparent 0 22px,var(--brick-line) 22px 25px),repeating-linear-gradient(transparent 0 16px,var(--brick-line) 16px 19px)}
+.castle .body{bottom:0;left:20px;right:20px;height:110px}
+.castle .top{bottom:110px;left:70px;right:70px;height:64px;border-bottom:none}
+.castle .door{position:absolute;bottom:0;left:50%;width:52px;height:64px;margin-left:-26px;background:#000;border-radius:26px 26px 0 0}
+.castle .fl{position:absolute;bottom:174px;left:128px;width:4px;height:26px;background:#000}
+.castle .fl::after{content:"";position:absolute;left:4px;top:0;border-left:26px solid var(--red);border-top:9px solid transparent;border-bottom:9px solid transparent}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="cloud" style="top:120px;left:300px;animation-duration:90s"></div>
+  <div class="cloud" style="top:80px;left:900px;animation-duration:120s"></div>
+  <div class="cloud" style="top:150px;left:1400px;animation-duration:100s"></div>
+  <div class="hill" style="left:-40px;width:260px;height:100px"></div>
+  <div class="hill" style="left:760px;width:180px;height:66px"></div>
+  <div id="flag"></div>
+  <div id="groundPrincess"></div>
+  <div id="runner"></div>
+  <div id="ground"></div>
+
+  <div id="hud">
+    <div><b>GRAFOS</b><span id="hudScore">000000</span></div>
+    <div><b>WORLD</b><span id="hudWorld">1-1</span></div>
+    <div><b>TIME</b><span id="hudTime">10:00</span></div>
+  </div>
+
+  <div id="viewport">
+
+<!-- 1 · CAPA (~0:30) -->
+<section class="slide cover" data-world="START">
+  <div class="qrow"><div class="qblock">?</div><div class="qblock">?</div><div class="qblock">?</div></div>
+  <div class="logo">
+    <h1>SUPER<br><span>LABIRINTO</span></h1>
+    <div class="sub">DIJKSTRA × A*</div>
+  </div>
+  <div class="duo"><div class="spr-hero"></div><span>♥</span><div class="spr-princess"></div></div>
+  <div class="cover-meta">Estrutura de Dados Não Lineares · IFRN · 2026<br>Menor caminho em grafos</div>
+  <div class="press">PRESS START ▶</div>
+  <aside class="notes">(~30 s) Vamos sair de um labirinto pelo menor caminho com dois algoritmos — Dijkstra e A* — e comparar os dois. O timer no topo começa a contar os 10 minutos quando você avança deste slide.</aside>
+</section>
+
+<!-- 2 · DESAFIO (~1:00) -->
+<section class="slide" data-world="1-1">
+  <div class="head"><div class="kicker">A MISSÃO</div><h2 class="title">Sair do labirinto pelo menor caminho</h2></div>
+  <div class="row">
+    <div class="col" style="flex:1.2;justify-content:center">
+      <div class="box">
+        <p>O programa lê um arquivo <b>.dat</b> com uma matriz:</p>
+        <div class="legend" style="margin:14px 0 6px;font-size:23px;gap:12px 26px">
+          <span><i style="background:var(--sky-deep)"></i><b>0</b>&nbsp;caminho livre</span>
+          <span><i style="background:var(--brick)"></i><b>1</b>&nbsp;parede</span>
+          <span><i style="background:#fff"></i><b>2</b>&nbsp;partida</span>
+          <span><i style="background:#ffd6ec var(--princess) center/80% 100% no-repeat;image-rendering:pixelated"></i><b>3</b>&nbsp;saída (princesa)</span>
+        </div>
+      </div>
+      <div class="box">
+        <ul>
+          <li>Chegar a <b>alguma</b> das saídas</li>
+          <li>Mostrar o <span class="hl">caminho</span> e o <span class="hl">tempo gasto</span></li>
+          <li>Comparar <span class="tag dij">DIJKSTRA</span> e <span class="tag ast">A*</span></li>
+        </ul>
+      </div>
+    </div>
+    <div class="col" style="align-items:center;justify-content:center"><div id="missionBoard"></div></div>
+  </div>
+  <aside class="notes">(~1 min) Este é o labirinto do enunciado. Há 3 saídas: uma à direita, uma à esquerda — cercada de paredes, inalcançável — e uma embaixo, bem mais longe. O Mario começa no 2 e a princesa espera em cada saída 3.</aside>
+</section>
+
+<!-- 3 · GRAFO (~1:00) -->
+<section class="slide" data-world="1-2">
+  <div class="head"><div class="kicker">WORLD 1 · GRAFOS</div><h2 class="title">O labirinto vira um grafo</h2></div>
+  <div class="row">
+    <div class="col" style="justify-content:center">
+      <div class="box">
+        <ul>
+          <li><b>Vértice</b> = cada célula livre</li>
+          <li><b>Aresta</b> = dá para andar até a vizinha<br><span class="muted">só cima, baixo, esquerda e direita</span></li>
+          <li><b>Custo</b> de cada aresta = <b>1 passo</b></li>
+          <li>Número do vértice = <b>linha × colunas + coluna</b></li>
+        </ul>
+      </div>
+      <div class="box gold">Não montamos uma matriz de adjacência: os vizinhos são calculados <b>na hora</b>, olhando a própria matriz do arquivo.</div>
+    </div>
+    <div class="col" style="align-items:center;justify-content:center;flex:.85"><div id="graphSvg"></div></div>
+  </div>
+  <aside class="notes">(~1 min) G(V,A): vértices são as células livres, arestas ligam células vizinhas. A partida é o vértice 21 (linha 2, coluna 1). Repare que a saída 80 não tem nenhuma aresta: é inalcançável. Grafo esparso: no máximo 4 arestas por vértice.</aside>
+</section>
+
+<!-- 4 · DIJKSTRA (~2:00) -->
+<section class="slide" data-world="2-1">
+  <div class="head"><div class="kicker">WORLD 2 · DIJKSTRA</div><h2 class="title">Dijkstra: explora em ondas</h2></div>
+  <div class="row">
+    <div class="col" style="flex:.8;align-items:center;justify-content:center"><div id="dijHolder"></div></div>
+    <div class="col" style="flex:1.2">
+      <div class="box" style="font-size:22px;padding:14px 20px">
+        <ol>
+          <li>Escolhe o vértice ainda não fixado com o <b>menor D</b> <span class="muted">(distância da partida)</span></li>
+          <li>Fixa esse vértice — o valor de D não muda mais</li>
+          <li>Atualiza os vizinhos: <b>D = mín(D, D[w] + 1)</b></li>
+          <li>Para quando escolhe uma <b>saída</b> → é a mais próxima</li>
+        </ol>
+      </div>
+      <div class="legend" style="color:#fff;text-shadow:2px 2px 0 #000"><span><i style="background:var(--gold)"></i>fronteira</span><span><i style="background:var(--used)"></i>fixado (S)</span><span>número = D</span></div>
+      <div class="now" id="dijNow">Aperte ▶ para começar.</div>
+      <div class="live" id="dijLive"></div>
+      <div class="ctrl"><button class="btn green" data-act="play">▶ PLAY</button><button class="btn" data-act="step">PASSO</button><button class="btn" data-act="end">FIM</button><button class="btn red" data-act="reset">RESET</button></div>
+    </div>
+  </div>
+  <aside class="notes">(~2 min) Edsger Dijkstra, Turing 1972, método guloso, pesos não negativos. O Mario vai até cada vértice que o algoritmo fixa — repare que ele vai e volta: o Dijkstra não sabe onde está a saída, então cresce igual para todos os lados, como uma onda. Ao achar a saída (a princesa), refaz o caminho mínimo pegando as moedas (seguindo os antecessores). Atalhos: P play/pausa, S passo, E fim, R reset.</aside>
+</section>
+
+<!-- 5 · A* (~2:00) -->
+<section class="slide" data-world="3-1">
+  <div class="head"><div class="kicker">WORLD 3 · A*</div><h2 class="title">A*: Dijkstra com uma bússola</h2></div>
+  <div class="row">
+    <div class="col" style="flex:.8;align-items:center;justify-content:center"><div id="astHolder"></div></div>
+    <div class="col" style="flex:1.2">
+      <div class="box" style="padding:10px 20px 14px;font-size:22px">
+        <div class="formula"><span class="f">F</span> = <span class="g">G</span> + <span class="h">H</span></div>
+        <p><b style="color:#c7380a">G</b> passos já andados <span class="muted">(o D do Dijkstra)</span></p>
+        <p><b style="color:#0a78c2">H</b> palpite até a saída mais próxima: <b>|Δlinha| + |Δcoluna|</b> <span class="muted">(Manhattan)</span></p>
+        <p>Escolhe sempre o <b>menor F</b> da <b>lista aberta</b> → prefere ir na direção da saída</p>
+      </div>
+      <div class="legend" style="color:#fff;text-shadow:2px 2px 0 #000"><span><i style="background:var(--gold)"></i>lista aberta</span><span><i style="background:var(--used)"></i>lista fechada</span><span>número = F</span></div>
+      <div class="now" id="astNow">Aperte ▶ para começar.</div>
+      <div class="live" id="astLive"></div>
+      <div class="ctrl"><button class="btn green" data-act="play">▶ PLAY</button><button class="btn" data-act="step">PASSO</button><button class="btn" data-act="end">FIM</button><button class="btn red" data-act="reset">RESET</button></div>
+    </div>
+  </div>
+  <aside class="notes">(~2 min) Hart, Nilsson e Raphael, 1968. Manhattan é admissível — nunca superestima, porque paredes só aumentam o caminho real — então o A* continua achando o caminho ótimo. Se H fosse sempre 0, o A* seria exatamente o Dijkstra. Repare que o Mario sai direto para a direita, rumo à saída.</aside>
+</section>
+
+<!-- 6 · BATALHA (~1:30) -->
+<section class="slide" data-world="4-1" id="battle">
+  <div class="head"><div class="kicker">WORLD 4 · BATALHA</div><h2 class="title" style="font-size:34px">Lado a lado</h2></div>
+  <div class="ctrl">
+    <select class="sel" id="preset">
+      <option value="desafio">Labirinto do desafio</option>
+      <option value="aberto">Campo aberto</option>
+      <option value="semsaida">Sem saída</option>
+    </select>
+    <button class="btn green" data-act="play">▶ PLAY</button>
+    <button class="btn" data-act="end">FIM</button>
+    <button class="btn red" data-act="reset">RESET</button>
+    <label class="btn">.DAT<input type="file" id="datFile" accept=".dat,.txt" hidden></label>
+    <div class="speed">VELOCIDADE <input type="range" id="speed" min="1" max="10" value="7"></div>
+  </div>
+  <div class="row" style="gap:28px">
+    <div class="lane">
+      <div class="lane-head"><span class="tag dij">DIJKSTRA</span><span class="winner" id="winDij">EXPLOROU MENOS!</span></div>
+      <div class="board-holder" id="bDij"></div>
+      <div class="live" id="bDijLive"></div>
+    </div>
+    <div class="lane">
+      <div class="lane-head"><span class="tag ast">A*</span><span class="winner" id="winAst">EXPLOROU MENOS!</span></div>
+      <div class="board-holder" id="bAst"></div>
+      <div class="live" id="bAstLive"></div>
+    </div>
+  </div>
+  <aside class="notes">(~1:30) Os dois correm ao mesmo tempo. No desafio a diferença é pequena (30 × 28 vértices) porque os corredores obrigam os dois a passar quase pelos mesmos lugares. Troque para "Campo aberto": o Dijkstra explora a sala inteira, o A* vai praticamente reto. "Sem saída": os dois exploram tudo e concluem que não há caminho.</aside>
+</section>
+
+<!-- 7 · DIFERENÇAS (~1:00) -->
+<section class="slide" data-world="4-2">
+  <div class="head"><div class="kicker">WORLD 4 · BATALHA</div><h2 class="title">O que muda entre os dois</h2></div>
+  <table class="t">
+    <tr><th></th><th>DIJKSTRA</th><th>A*</th></tr>
+    <tr><td>Escolhe o vértice com</td><td>menor <b>D</b> (já andado)</td><td>menor <b>F = G + H</b> (estimativa total)</td></tr>
+    <tr><td>Tipo de busca</td><td>cega: cresce em ondas</td><td>informada: mira na saída</td></tr>
+    <tr><td>Sabe onde é a saída?</td><td>não precisa</td><td>sim, para calcular H</td></tr>
+    <tr><td>Caminho ótimo?</td><td>sim (pesos ≥ 0)</td><td>sim, se H nunca superestimar</td></tr>
+    <tr><td>Relação</td><td colspan="2" style="text-align:center">A* com <b>H = 0</b> é exatamente o Dijkstra</td></tr>
+  </table>
+  <aside class="notes">(~1 min) A ideia central: o esqueleto é o mesmo (fixar/fechar o melhor candidato e atualizar os vizinhos). Só muda o critério de prioridade.</aside>
+</section>
+
+<!-- 8 · RESULTADOS (~1:30) -->
+<section class="slide" data-world="4-3">
+  <div class="head"><div class="kicker">WORLD 4 · BATALHA</div><h2 class="title">Resultado do nosso programa</h2></div>
+  <div class="row">
+    <div class="col" style="flex:1.15;justify-content:center">
+      <table class="t" style="font-size:24px">
+        <tr><th></th><th>DIJKSTRA</th><th>A*</th></tr>
+        <tr><td>Custo</td><td>13 passos</td><td>13 passos</td></tr>
+        <tr><td>Vértices explorados</td><td>30</td><td><b>28</b></td></tr>
+        <tr><td>Tempo (Java)</td><td>0,088 ms</td><td>0,099 ms</td></tr>
+      </table>
+      <div class="box gold" style="font-size:21px">
+        <b>Por que o A* não foi mais rápido?</b> O labirinto é minúsculo: abaixo de 0,1 ms é ruído (aquecimento da JVM, cálculo da heurística). A métrica justa é <b>quantos vértices cada um explora</b> — em mapas grandes e abertos, o A* explora muito menos.
+      </div>
+    </div>
+    <div class="col" style="flex:.85;flex-direction:row;gap:16px;align-items:center;justify-content:center">
+      <div style="text-align:center"><div class="tag dij" style="margin-bottom:10px">DIJKSTRA</div><div id="resDij"></div></div>
+      <div style="text-align:center"><div class="tag ast" style="margin-bottom:10px">A*</div><div id="resAst"></div></div>
+    </div>
+  </div>
+  <aside class="notes">(~1:30) Os dois acham custo 13 até a saída da direita, por caminhos diferentes: há empate, e cada um desempata de um jeito — o Dijkstra sobe primeiro, o A* vai para a direita (menor H). Os tempos variam a cada execução.</aside>
+</section>
+
+<!-- 9 · FIM (~0:30) -->
+<section class="slide cover" data-world="CLEAR">
+  <h2 class="title" style="font-size:44px">FASE CONCLUÍDA!</h2>
+  <div class="duo" style="gap:26px"><div class="spr-hero"></div><div class="castle"><div class="fl"></div><div class="top"></div><div class="body"><div class="door"></div></div></div><span>♥</span><div class="spr-princess"></div></div>
+  <div class="box" style="text-align:center;max-width:860px;font-size:26px">
+    <b>Dijkstra</b> acha o menor caminho olhando só para trás (G).<br>
+    <b>A*</b> faz o mesmo olhando também para frente (G + H).
+  </div>
+  <div class="press">OBRIGADO! PERGUNTAS?</div>
+  <aside class="notes">(~30 s) Mesmo esqueleto, prioridade diferente. Abrir para perguntas.</aside>
+</section>
+
+  </div>
+
+  <div id="notesPanel"><h4>NOTAS</h4><div id="notesText"></div></div>
+  <button class="btn navbtn" id="prevBtn">◀</button>
+  <button class="btn navbtn" id="nextBtn">▶</button>
+  <div id="help">← → SLIDES · P PLAY · S PASSO · E FIM · R RESET · N NOTAS · F TELA CHEIA</div>
+</div>
+
+<script>
+/* ============ herói (pixel art original, 2 quadros de caminhada) ============ */
+const BODY = [
+  "...RRRRR....",
+  "..RRRRRRRRR.",
+  "..KKKSSKS...",
+  ".KSKSSSKSSS.",
+  ".KSKKSSSKSSS",
+  ".KKSSSSKKKK.",
+  "...SSSSSSS..",
+  "..RRBRRR....",
+  ".RRRBRRBRRR.",
+  "RRRRBBBBRRRR",
+  "SSRBYBBYBRSS",
+  "SSSBBBBBBSSS",
+  "SSBBBBBBBBSS"];
+const LEGS_A = ["..BBB..BBB..", ".KKK....KKK.", "KKKK....KKKK"];
+const LEGS_B = ["...BBBBBB...", "...KKK.KKK..", "..KKKK.KKKK."];
+const PAL = {R:"#e52521",K:"#6b3a10",S:"#ffc79a",B:"#1c6fd8",Y:"#fbd000"};
+function spriteURL(map, pal=PAL){
+  let r = "";
+  map.forEach((row,y)=>[...row].forEach((ch,x)=>{ if(pal[ch]) r += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${pal[ch]}"/>`; }));
+  return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 16" shape-rendering="crispEdges">${r}</svg>`)}")`;
+}
+const FRAME_A = spriteURL(BODY.concat(LEGS_A)), FRAME_B = spriteURL(BODY.concat(LEGS_B));
+/* princesa loira (pixel art original) */
+const PRINCESS = [
+  "....G.G.G...",
+  "....GGGGG...",
+  "...YYYYYYY..",
+  "..YYSSSSSYY.",
+  "..YSKSSKSSY.",
+  "..YSSSSSSSY.",
+  "..YYSSMSSYY.",
+  "..YY.SSS.YY.",
+  "..Y.LPPPL.Y.",
+  "...SPPLPPS..",
+  "...PPPPPPP..",
+  "..PPPLPPPPP.",
+  "..PPPPPPPPP.",
+  ".PPPPLPPPPPP",
+  ".PPPPPPPPPPP",
+  "PPPPPPPPPPPP"];
+const PRINCESS_URL = spriteURL(PRINCESS, {G:"#fbd000",Y:"#ffd84a",S:"#ffd2b0",K:"#3a2a10",M:"#e5527a",P:"#ff79bd",L:"#ffc4e3"});
+document.documentElement.style.setProperty("--princess", PRINCESS_URL);
+document.getElementById("groundPrincess").style.backgroundImage = PRINCESS_URL;
+document.querySelectorAll(".spr-hero").forEach(e=>e.style.backgroundImage = FRAME_A);
+document.querySelectorAll(".spr-princess").forEach(e=>e.style.backgroundImage = PRINCESS_URL);
+document.getElementById("runner").style.backgroundImage = FRAME_A;
+
+/* ============ escala ============ */
+const stage = document.getElementById("stage");
+function fit(){ const s = Math.min(innerWidth/1280, innerHeight/720); stage.style.transform = `translate(-50%,-50%) scale(${s})`; }
+addEventListener("resize", fit); fit();
+const $ = id => document.getElementById(id);
+
+/* ============ labirintos ============ */
+const MAZES = {
+  desafio:`1111111111
+1000000001
+1200010101
+1111010101
+1000000101
+1011111103
+1000000001
+1111111101
+3100100001
+1101001111
+1000000301
+1111111111`,
+  aberto:`111111111111111
+100000000000001
+100000000000001
+100000000000001
+100000000000001
+120000000000031
+100000000000001
+100000000000001
+100000000000001
+100000000000001
+111111111111111`,
+  u:`111111111111111
+100000000000001
+100000000000001
+100001111110001
+100000000010001
+120000000010031
+100000000010001
+100001111110001
+100000000000001
+100000000000001
+111111111111111`,
+  semsaida:`1111111
+1200101
+1110101
+1000131
+1111111`
+};
+function parseMaze(txt){
+  const rows = txt.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  const R = rows.length, C = rows[0].length;
+  const grid = rows.map(r=>[...r].map(Number));
+  let start = -1; const exits = [];
+  for(let l=0;l<R;l++) for(let c=0;c<C;c++){
+    if(grid[l][c]===2) start = l*C+c; else if(grid[l][c]===3) exits.push(l*C+c);
+  }
+  return {R,C,grid,start,exits};
+}
+const val = (mz,v) => mz.grid[Math.floor(v/mz.C)][v%mz.C];
+function vizinhos(mz,v){
+  const out = [], l = Math.floor(v/mz.C), c = v%mz.C;
+  for(const [dl,dc] of [[-1,0],[1,0],[0,-1],[0,1]]){
+    const nl=l+dl, nc=c+dc;
+    if(nl>=0&&nl<mz.R&&nc>=0&&nc<mz.C&&mz.grid[nl][nc]!==1) out.push(nl*mz.C+nc);
+  }
+  return out;
+}
+const INF = Infinity;
+
+/* Dijkstra — mesma lógica de Dijkstra.java */
+function* dijkstraGen(mz){
+  const n = mz.R*mz.C, v0 = mz.start;
+  const D = new Array(n).fill(INF), S = new Array(n).fill(false), ant = new Array(n).fill(-1);
+  const st = {num:D, closed:S, open:v=>!S[v]&&D[v]!==INF, cur:v0, expanded:1, done:false, found:false, path:[], cost:-1, D};
+  S[v0]=true; D[v0]=0;
+  for(const v of vizinhos(mz,v0)){ D[v]=1; ant[v]=v0; }
+  yield st;
+  while(true){
+    let w=-1;
+    for(let v=0;v<n;v++) if(!S[v]&&D[v]!==INF&&(w===-1||D[v]<D[w])) w=v;
+    if(w===-1){ st.done=true; st.cur=-1; yield st; return; }
+    S[w]=true; st.cur=w; st.expanded++;
+    if(val(mz,w)===3){ for(let v=w;v!==-1;v=ant[v]) st.path.unshift(v); st.cost=D[w]; st.found=st.done=true; yield st; return; }
+    for(const v of vizinhos(mz,w)) if(!S[v]&&D[w]+1<D[v]){ D[v]=D[w]+1; ant[v]=w; }
+    yield st;
+  }
+}
+/* A* — mesma lógica de AEstrela.java */
+function* aStarGen(mz){
+  const n = mz.R*mz.C, C = mz.C;
+  const aberta=[], inOpen=new Array(n).fill(false), fechada=new Array(n).fill(false);
+  const F=new Array(n).fill(INF), G=new Array(n).fill(0), H=new Array(n).fill(0), pai=new Array(n).fill(-1);
+  const man = v => { let m=INF; for(const s of mz.exits) m=Math.min(m, Math.abs(Math.floor(v/C)-Math.floor(s/C))+Math.abs(v%C-s%C)); return m; };
+  const st = {num:F, closed:fechada, open:v=>inOpen[v], cur:-1, expanded:0, done:false, found:false, path:[], cost:-1, F, G, H};
+  const ini = mz.start; H[ini]=man(ini); F[ini]=H[ini]; aberta.push(ini); inOpen[ini]=true;
+  yield st;
+  while(aberta.length){
+    let cor = aberta[0];
+    for(const q of aberta) if(F[q]<F[cor]) cor=q;
+    aberta.splice(aberta.indexOf(cor),1); inOpen[cor]=false; fechada[cor]=true;
+    st.cur=cor; st.expanded++;
+    if(val(mz,cor)===3){ for(let v=cor;v!==-1;v=pai[v]) st.path.unshift(v); st.cost=G[cor]; st.found=st.done=true; yield st; return; }
+    for(const adj of vizinhos(mz,cor)){
+      if(fechada[adj]) continue;
+      const ng = G[cor]+1;
+      if(!inOpen[adj]){ aberta.push(adj); inOpen[adj]=true; pai[adj]=cor; G[adj]=ng; H[adj]=man(adj); F[adj]=ng+H[adj]; }
+      else if(ng<G[adj]){ pai[adj]=cor; G[adj]=ng; F[adj]=ng+H[adj]; }
+    }
+    yield st;
+  }
+  st.done=true; st.cur=-1; yield st;
+}
+const runToEnd = g => { let s; for(const x of g) s=x; return s; };
+
+/* ============ tabuleiro ============ */
+function makeBoard(holder, mz, maxW, maxH, showNums=true){
+  const size = Math.floor(Math.min(maxW/mz.C, maxH/mz.R));
+  const el = document.createElement("div");
+  el.className = "board";
+  el.style.gridTemplateColumns = `repeat(${mz.C},${size}px)`;
+  el.style.gridTemplateRows = `repeat(${mz.R},${size}px)`;
+  el.style.fontSize = Math.round(size*0.42)+"px";
+  const cells = [];
+  for(let v=0; v<mz.R*mz.C; v++){ const d=document.createElement("div"); d.innerHTML='<span class="v"></span>'; el.appendChild(d); cells.push(d); }
+  const hero = document.createElement("div"); hero.className="hero"; hero.innerHTML='<div class="spr"></div>';
+  hero.style.width = Math.round(size*0.72)+"px"; hero.style.height = Math.round(size*0.96)+"px";
+  hero.firstChild.style.backgroundImage = FRAME_A;
+  const banner = document.createElement("div"); banner.className="banner";
+  el.append(hero, banner);
+  holder.innerHTML=""; holder.appendChild(el);
+  const b = {el,cells,hero,banner,size,mz,showNums:showNums&&size>=24,collected:new Set(),frame:0};
+  placeHero(b, mz.start, 0);
+  paint(b, null);
+  return b;
+}
+function placeHero(b, v, ms){
+  const l = Math.floor(v/b.mz.C), c = v%b.mz.C;
+  b.hero.style.transitionDuration = ms+"ms";
+  b.hero.style.left = (c*b.size + b.size*0.14)+"px";
+  b.hero.style.top = (l*b.size + b.size*0.02)+"px";
+}
+function paint(b, st){
+  const mz=b.mz, ps = st&&st.path.length ? new Set(st.path) : null;
+  for(let v=0; v<b.cells.length; v++){
+    const t = val(mz,v); let cls = "cell "+(t===1?"wall":t===3?"exit":t===2?"start":"free"), num="";
+    if(st && t!==1){
+      const plain = t===0;
+      if(plain && st.closed[v]) cls+=" closed"; else if(plain && st.open(v)) cls+=" open";
+      if(v===st.cur && t!==2) cls+=" cur";
+      if(b.showNums && plain && (st.closed[v]||st.open(v)) && st.num[v]!==INF) num = st.num[v];
+      if(ps && ps.has(v) && t===0 && !b.collected.has(v)) cls+=" path";
+    }
+    const d=b.cells[v]; if(d.className!==cls) d.className=cls;
+    if(d.firstChild.textContent!==String(num)) d.firstChild.textContent=num;
+  }
+}
+
+/* Mario para ao lado da princesa, olhando para ela, e surge um coração */
+function rescuePose(b, path, place){
+  const C=b.mz.C, ex=path[path.length-1], pr=path.length>1 ? path[path.length-2] : ex;
+  if(place) placeHero(b, pr, 0);
+  const dc=(ex%C)-(pr%C);
+  if(dc<0) b.hero.classList.add("left"); else if(dc>0) b.hero.classList.remove("left");
+  const ht=document.createElement("div"); ht.className="heart"; ht.textContent="♥";
+  ht.style.fontSize=Math.round(b.size*0.62)+"px";
+  ht.style.left=(((pr%C)+(ex%C))/2*b.size + b.size*0.28)+"px";
+  ht.style.top=(Math.min(Math.floor(pr/C),Math.floor(ex/C))*b.size - b.size*0.5)+"px";
+  b.el.appendChild(ht);
+}
+/* ============ animação: o herói anda até cada vértice explorado ============ */
+// rota a pé (só por células já exploradas) da posição atual até o vértice escolhido
+function route(mz, allowed, from, to){
+  if(from===to) return [];
+  const prev = new Map([[from,-1]]), q=[from];
+  while(q.length){
+    const v=q.shift(); if(v===to) break;
+    for(const w of vizinhos(mz,v)) if(!prev.has(w) && (allowed(w)||w===to)){ prev.set(w,v); q.push(w); }
+  }
+  if(!prev.has(to)) return [to];
+  const out=[]; for(let v=to; v!==from; v=prev.get(v)) out.unshift(v); return out;
+}
+function Runner(holder, kind, opts){
+  const r = {kind, opts, playing:false, timer:null};
+  const gen = kind==="dij" ? dijkstraGen : aStarGen;
+  r.load = mz => { r.mz = mz; r.reset(); };
+  r.reset = () => {
+    r.pause();
+    r.b = makeBoard(holder, r.mz, opts.w, opts.h);
+    r.g = gen(r.mz); r.st = r.g.next().value; r.queue=[]; r.phase="search"; r.at=r.mz.start; r.finished=false;
+    paint(r.b, r.st); r.update();
+  };
+  r.ms = () => opts.speed ? opts.speed() : 150;
+  r.update = () => opts.onUpdate && opts.onUpdate(r);
+  r.move = v => {
+    const b=r.b, ms=r.ms();
+    if(v==="warp"){ placeHero(b, r.mz.start, 0); b.hero.classList.remove("warp"); r.at=r.mz.start; return; }
+    const dc = (v%r.mz.C) - (r.at%r.mz.C);
+    if(dc<0) b.hero.classList.add("left"); else if(dc>0) b.hero.classList.remove("left");
+    b.frame ^= 1; b.hero.firstChild.style.backgroundImage = b.frame ? FRAME_B : FRAME_A;
+    placeHero(b, v, ms*0.9); r.at=v;
+    if(r.phase==="final" && val(r.mz,v)===0){
+      b.collected.add(v);
+      setTimeout(()=>{ b.cells[v].classList.remove("path"); const p=document.createElement("div"); p.className="pop"; p.textContent="+1";
+        p.style.left=(v%r.mz.C)*b.size+"px"; p.style.top=Math.floor(v/r.mz.C)*b.size+"px"; b.el.appendChild(p); setTimeout(()=>p.remove(),650); }, ms*0.8);
+    }
+  };
+  r.done = (text, bad) => {
+    r.phase="end"; r.finished=true;
+    r.b.banner.textContent=text; r.b.banner.classList.toggle("bad", !!bad); r.b.banner.classList.add("show");
+    r.update(); opts.onFinish && opts.onFinish(r);
+  };
+  r.advance = () => {             // devolve true se ainda há o que animar
+    if(r.queue.length){ r.move(r.queue.shift()); return true; }
+    if(r.phase==="search"){
+      if(r.st.done) return r.finishSearch();
+      r.st = r.g.next().value; paint(r.b, r.st); r.update();
+      if(r.st.cur>=0) r.queue = route(r.mz, v=>r.st.closed[v]||v===r.mz.start, r.at, r.st.cur);
+      if(r.stepping && !r.st.done) r.stepTarget = true;
+      return true;
+    }
+    if(r.phase==="final"){ rescuePose(r.b, r.st.path, false); r.done(`SALVOU! CUSTO ${r.st.cost}`); return false; }
+    return false;
+  };
+  r.finishSearch = () => {
+    if(!r.st.found){ r.done("NÃO HÁ CAMINHO", true); return false; }
+    r.phase="final"; paint(r.b, r.st); r.update();
+    r.b.hero.classList.add("warp");
+    r.queue = ["warp", ...r.st.path.slice(1, -1)];
+    return true;
+  };
+  r.tick = () => {
+    if(!r.playing) return;
+    const more = r.advance();
+    if(r.stepping && r.stepTarget && !r.queue.length){ r.stepping=r.stepTarget=false; r.pause(); return; }
+    if(more) r.timer = setTimeout(r.tick, r.ms()); else r.pause();
+  };
+  r.play = () => { if(r.finished) r.reset(); r.stepping=false; if(r.playing) return; r.playing=true; opts.onState&&opts.onState(r); r.tick(); };
+  r.pause = () => { r.playing=false; clearTimeout(r.timer); opts.onState&&opts.onState(r); };
+  r.toggle = () => r.playing ? r.pause() : r.play();
+  r.step = () => {
+    if(r.finished || r.phase!=="search") return r.play();
+    r.pause(); r.stepping=true; r.stepTarget=false; r.playing=true; r.tick();
+  };
+  r.end = () => {
+    r.pause(); if(r.finished) return;
+    if(r.phase==="search"){ for(const x of r.g) r.st=x; }
+    r.queue=[]; r.b.hero.classList.remove("warp");
+    paint(r.b, r.st);
+    if(r.st.found){
+      rescuePose(r.b, r.st.path, true);
+      r.done(`SALVOU! CUSTO ${r.st.cost}`);
+    } else r.done("NÃO HÁ CAMINHO", true);
+  };
+  return r;
+}
+
+/* painéis de números */
+const pos = (mz,v) => `(${Math.floor(v/mz.C)},${v%mz.C})`;
+function stat(l,v){ return `<div class="stat"><span>${l}</span><b>${v}</b></div>`; }
+function frontier(st){ let k=0; for(let v=0; v<st.closed.length; v++) if(st.open(v)) k++; return k; }
+function liveHTML(r){
+  const st=r.st, cost = st.done ? (st.found ? st.cost : "—") : "?";
+  return stat("explorados", st.expanded) + stat("fronteira", frontier(st)) + stat("custo", cost) + stat("tamanho", `${r.mz.R}×${r.mz.C}`);
+}
+function nowText(r){
+  const st=r.st, mz=r.mz;
+  if(r.phase==="final"||r.phase==="end"){
+    return st.found ? `Saída encontrada em <em>${pos(mz,st.path[st.path.length-1])}</em>! Refazendo o caminho mínimo: <em>${st.cost} passos</em>.` : `Fronteira vazia: <em>não existe caminho</em> até uma saída.`;
+  }
+  if(st.cur<0) return r.kind==="ast" ? `Lista aberta = { partida }, com H = <em>${st.H[mz.start]}</em>. Aperte ▶.` : "Aperte ▶ para começar.";
+  if(r.kind==="dij") return st.cur===mz.start ? `S = { partida }, D = 0. Os vizinhos recebem <em>D = 1</em>. Aperte ▶.` : `Fixou <em>${pos(mz,st.cur)}</em> com <em>D = ${st.D[st.cur]}</em> — o menor D da fronteira.`;
+  return `Fechou <em>${pos(mz,st.cur)}</em>: G = ${st.G[st.cur]}, H = ${st.H[st.cur]} → <em>F = ${st.F[st.cur]}</em> — o menor F.`;
+}
+
+/* ============ instâncias ============ */
+const desafio = () => parseMaze(MAZES.desafio);
+function playBtnSync(scope, playing){ scope.querySelectorAll('[data-act="play"]').forEach(b=>b.textContent = playing ? "❚❚ PAUSA" : "▶ PLAY"); }
+
+const soloDij = Runner($("dijHolder"), "dij", {w:440, h:496,
+  onUpdate:r=>{ $("dijLive").innerHTML=liveHTML(r); $("dijNow").innerHTML=nowText(r); },
+  onState:r=>playBtnSync($("dijHolder").closest(".slide"), r.playing)});
+const soloAst = Runner($("astHolder"), "ast", {w:440, h:496,
+  onUpdate:r=>{ $("astLive").innerHTML=liveHTML(r); $("astNow").innerHTML=nowText(r); },
+  onState:r=>playBtnSync($("astHolder").closest(".slide"), r.playing)});
+soloDij.load(desafio()); soloAst.load(desafio());
+
+const speedMs = () => Math.round(330 - (+$("speed").value)*30);
+const battle = { lanes: [] };
+function battleDone(){
+  const [d,a] = battle.lanes;
+  if(!(d.finished && a.finished)) return;
+  if(d.st.expanded<a.st.expanded) $("winDij").classList.add("show");
+  else if(a.st.expanded<d.st.expanded) $("winAst").classList.add("show");
+}
+const bOpts = live => ({w:560, h:350, speed:speedMs,
+  onUpdate:r=>{ $(live).innerHTML=liveHTML(r); },
+  onState:()=>playBtnSync($("battle"), battle.lanes.some(x=>x.playing)),
+  onFinish:battleDone});
+battle.lanes = [Runner($("bDij"), "dij", bOpts("bDijLive")), Runner($("bAst"), "ast", bOpts("bAstLive"))];
+function clearWin(){ $("winDij").classList.remove("show"); $("winAst").classList.remove("show"); }
+function battleLoad(txt){
+  try{ const t=parseMaze(txt); if(t.start<0) throw 0; }catch(e){ alert("Arquivo .dat inválido (precisa ter um 2)."); return; }
+  clearWin(); battle.lanes.forEach(l=>l.load(parseMaze(txt)));
+}
+battleLoad(MAZES.desafio);
+const battleCtl = {
+  play(){
+    if(battle.lanes.some(l=>l.playing)){ battle.lanes.forEach(l=>l.pause()); return; }
+    if(battle.lanes.every(l=>l.finished)) battleCtl.reset();
+    battle.lanes.forEach(l=>{ if(!l.finished) l.play(); });
+  },
+  step(){ battle.lanes.forEach(l=>{ if(!l.finished) l.step(); }); },
+  end(){ battle.lanes.forEach(l=>l.end()); },
+  reset(){ clearWin(); battle.lanes.forEach(l=>l.reset()); }
+};
+$("preset").onchange = () => battleLoad(MAZES[$("preset").value]);
+$("datFile").onchange = e => { const f=e.target.files[0]; if(f) f.text().then(battleLoad); e.target.value=""; };
+
+function controllerFor(slide){
+  if(!slide) return null;
+  if(slide.id==="battle") return battleCtl;
+  for(const [holder, r] of [["dijHolder",soloDij],["astHolder",soloAst]])
+    if(slide.contains($(holder))) return {play:()=>r.toggle(), step:()=>r.step(), end:()=>r.end(), reset:()=>r.reset()};
+  return null;
+}
+document.querySelectorAll("[data-act]").forEach(b=>b.addEventListener("click", ()=>{
+  const c = controllerFor(b.closest(".slide")); b.blur(); if(c) c[b.dataset.act]();
+}));
+function pauseAll(){ soloDij.pause(); soloAst.pause(); battle.lanes.forEach(l=>l.pause()); }
+
+/* ============ slides estáticos ============ */
+makeBoard($("missionBoard"), desafio(), 460, 500, false);
+for(const [id,g] of [["resDij",dijkstraGen],["resAst",aStarGen]]){
+  const mz=desafio(), b=makeBoard($(id), mz, 230, 330, false), st=runToEnd(g(mz));
+  paint(b, {...st, closed:[], open:()=>false, cur:-1});
+  rescuePose(b, st.path, true);
+}
+(function drawGraph(){
+  const mz=desafio(), s=40, pad=6, W=mz.C*s+pad*2, H=mz.R*s+pad*2, cx=c=>pad+c*s+s/2, cy=l=>pad+l*s+s/2;
+  let g=`<svg class="gsvg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="background:var(--sky-deep);border:4px solid #000;border-radius:4px;box-shadow:6px 6px 0 rgba(0,0,0,.8)">`;
+  for(let l=0;l<mz.R;l++) for(let c=0;c<mz.C;c++) if(mz.grid[l][c]===1) g+=`<rect x="${pad+c*s+1}" y="${pad+l*s+1}" width="${s-2}" height="${s-2}" fill="#c84c0c" opacity=".45"/>`;
+  for(let l=0;l<mz.R;l++) for(let c=0;c<mz.C;c++){
+    if(mz.grid[l][c]===1) continue;
+    if(c+1<mz.C&&mz.grid[l][c+1]!==1) g+=`<line x1="${cx(c)}" y1="${cy(l)}" x2="${cx(c+1)}" y2="${cy(l)}" stroke="#fff" stroke-width="4"/>`;
+    if(l+1<mz.R&&mz.grid[l+1][c]!==1) g+=`<line x1="${cx(c)}" y1="${cy(l)}" x2="${cx(c)}" y2="${cy(l+1)}" stroke="#fff" stroke-width="4"/>`;
+  }
+  for(let l=0;l<mz.R;l++) for(let c=0;c<mz.C;c++){
+    const v=mz.grid[l][c]; if(v===1) continue;
+    const fill = v===2?"#e52521":v===3?"#ff79bd":"#fff";
+    g+=`<circle cx="${cx(c)}" cy="${cy(l)}" r="16" fill="${fill}" stroke="#000" stroke-width="3"/><text x="${cx(c)}" y="${cy(l)+5}" text-anchor="middle" font-size="14" fill="${v===0?"#000":"#fff"}">${l*mz.C+c}</text>`;
+  }
+  $("graphSvg").innerHTML = g+"</svg>";
+})();
+
+/* ============ navegação + timer de 10 min ============ */
+const slides=[...document.querySelectorAll(".slide")];
+let idx=-1, timerStart=null;
+const LIMIT=600;
+function show(i, dir=1){
+  i=Math.max(0,Math.min(slides.length-1,i)); if(i===idx) return;
+  pauseAll();
+  slides.forEach(s=>s.classList.remove("active","back"));
+  const s=slides[i]; s.classList.add("active"); if(dir<0) s.classList.add("back");
+  idx=i;
+  if(idx>0 && timerStart===null) timerStart=Date.now();
+  $("hudScore").textContent=String(idx*100).padStart(6,"0");
+  $("hudWorld").textContent=s.dataset.world;
+  $("notesText").textContent=(s.querySelector(".notes")||{}).textContent||"";
+  const rn=$("runner"); rn.classList.toggle("flip",dir<0);
+  rn.style.left=(40+(1150-40)*idx/(slides.length-1))+"px";
+  history.replaceState(null,"","#"+(idx+1));
+}
+setInterval(()=>{
+  const el=$("hudTime"); if(timerStart===null) return;
+  const left = Math.max(0, LIMIT - Math.floor((Date.now()-timerStart)/1000));
+  el.textContent = String(Math.floor(left/60)).padStart(2,"0")+":"+String(left%60).padStart(2,"0");
+  el.classList.toggle("low", left<=60);
+}, 500);
+let rf=0; setInterval(()=>{ rf^=1; $("runner").style.backgroundImage = rf?FRAME_B:FRAME_A; }, 260);
+
+document.addEventListener("keydown", e=>{
+  const t=e.target.tagName;
+  if(t==="INPUT"||t==="SELECT"){ if(e.key==="ArrowLeft"||e.key==="ArrowRight"){ e.preventDefault(); e.target.blur(); } else return; }
+  const k=e.key.toLowerCase(), c=controllerFor(slides[idx]);
+  if(["arrowright","pagedown"," ","enter"].includes(k)){ e.preventDefault(); show(idx+1,1); }
+  else if(["arrowleft","pageup","backspace"].includes(k)){ e.preventDefault(); show(idx-1,-1); }
+  else if(k==="home") show(0,-1);
+  else if(k==="end") show(slides.length-1,1);
+  else if(k==="n") $("notesPanel").classList.toggle("show");
+  else if(k==="f"){ document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(()=>{}); }
+  else if(c && k==="p") c.play();
+  else if(c && k==="s") c.step();
+  else if(c && k==="e") c.end();
+  else if(c && k==="r") c.reset();
+});
+$("nextBtn").onclick=e=>{ e.currentTarget.blur(); show(idx+1,1); };
+$("prevBtn").onclick=e=>{ e.currentTarget.blur(); show(idx-1,-1); };
+const h=parseInt(location.hash.slice(1))-1;
+show(isNaN(h)?0:h,1);
+</script>
+</body>
+</html>
